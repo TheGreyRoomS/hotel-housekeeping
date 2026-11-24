@@ -1,10 +1,11 @@
 'use strict';
-const express  = require('express');
-const { Pool } = require('pg');
-const bcrypt   = require('bcryptjs');
-const jwt      = require('jsonwebtoken');
-const path     = require('path');
-const XLSX     = require('xlsx');
+const express     = require('express');
+const { Pool }    = require('pg');
+const bcrypt      = require('bcryptjs');
+const jwt         = require('jsonwebtoken');
+const path        = require('path');
+const XLSX        = require('xlsx');
+const compression = require('compression');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -19,7 +20,8 @@ const pool = new Pool({
 });
 
 // ── MIDDLEWARE ──────────────────────────────────────────
-app.use(express.json({ limit: '50mb' })); // allow large base64 photos
+app.use(compression()); // gzip all responses — big bandwidth saving
+app.use(express.json({ limit: '8mb' })); // photos compressed client-side, 8mb is plenty
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── AUTH MIDDLEWARE ─────────────────────────────────────
