@@ -591,6 +591,9 @@ async function restoreSession() {
     loading(false);
 
     if (ok) {
+      // Take role/name from the server, not the saved token (a role change must apply on next open)
+      const me = (state.users || []).find(u => u.id === currentUser.id);
+      if (me) currentUser = { ...currentUser, role: me.role, name: me.name, username: me.username };
       // Silently renew the token so the session stays alive indefinitely
       try {
         const r = await api('/api/auth/refresh', { method: 'POST' });
@@ -690,7 +693,7 @@ function buildNav() {
     tabs = [['my-rooms','🧹 My Work'],['housekeeping','🏠 Housekeeping'],['issues','🔧 Maintenance'],['history','📅 History'],['stocktake','📦 Stock Take']];
     if (isMoses) tabs.splice(1, 0, ['assignments','📋 Assign']);
   } else if (currentUser.role === 'maintenance') {
-    tabs = [['all-rooms','🏨 All Spaces'],['issues','🔧 Maintenance'],['history','📅 History']];
+    tabs = [['my-rooms','🧹 My Work'],['all-rooms','🏨 All Spaces'],['issues','🔧 Maintenance'],['history','📅 History']];
   } else {
     tabs = [['overview','🏨 Overview'],['assignments','📋 Assign'],['housekeeping','🏠 Housekeeping'],['issues','🔧 Maintenance'],['history','📅 History'],['stocktake','📦 Stock Take']];
     if (isAdmin()) tabs.push(['admin','⚙️ Users']);
@@ -2353,10 +2356,10 @@ async function updateStocktake(id, complete) {
 
 async function downloadStocktake(id, type, date) {
   try {
-    const token = localStorage.getItem('hk_token');
     const resp = await fetch(`/api/stocktakes/${id}/excel`, {
       headers: { Authorization: 'Bearer ' + token }
     });
+    if (resp.status === 401) { doLogout(); toast('Session expired — please log in','error'); return; }
     if (!resp.ok) { toast('Download failed','error'); return; }
     const blob = await resp.blob();
     const url = URL.createObjectURL(blob);
