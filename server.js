@@ -533,10 +533,15 @@ app.post('/api/login', async (req, res) => {
 });
 
 // Token refresh — call on session restore to keep the token alive
-app.post('/api/auth/refresh', auth, (req, res) => {
-  const { id, role, name, username } = req.user;
-  const token = jwt.sign({ id, role, name, username }, JWT_SECRET, {});
-  res.json({ token });
+app.post('/api/auth/refresh', auth, async (req, res) => {
+  try {
+    // Re-read the account so role/name changes take effect (old tokens carried stale roles forever)
+    const r = await pool.query('SELECT id, role, name, username FROM users WHERE id=$1', [req.user.id]);
+    if (!r.rows.length) return res.status(401).json({ error: 'Account no longer exists — please log in again' });
+    const { id, role, name, username } = r.rows[0];
+    const token = jwt.sign({ id, role, name, username }, JWT_SECRET, {});
+    res.json({ token });
+  } catch (e) { res.status(500).json({ error: 'Server error' }); }
 });
 
 // Full state (rooms + areas + public user list + other issues)
